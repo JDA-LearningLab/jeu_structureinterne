@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plateau à projeter</title>
+<meta name="claude:search" content="Plateau de jeu à vidéoprojeter pour réviser en classe entière la structure interne du globe terrestre (SVT 1ère spécialité). L'enseignant tire une carte question, les équipes répondent sur ardoise, puis un clic fait avancer les équipes qui ont juste, de la surface jusqu'au centre de la Terre. Jeu de l'oie, quiz par équipes.">
+<meta name="robots" content="noindex, nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grand, lisible au fond de la classe, ludique
+   IDEA: le carottage du globe, case par case, avec les pions des équipes
+   PICTURE: la piste colorée par couches en haut, la carte question en très grand dessous
+   COLOUR and TYPE: brun géologie, couleurs des paquets ; Barlow Condensed + Source Sans 3
+   LAYOUT: bandeau, piste pleine largeur, question à gauche, équipes à droite */
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f5,#15100c);--card:light-dark(#ffffff,#221912);--ink:light-dark(#1c140e,#f3ebe4);--mut:light-dark(#5c4a3d,#bba99b);--line:light-dark(#e3d7cd,#3b2c21);--band:#5b3a24;--ok:light-dark(#15803d,#4ade80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",system-ui,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;padding:12px max(2vw,14px)}
+.top h1{font-size:clamp(26px,2.6vw,38px)}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.tb{background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.4);color:#fff;border-radius:10px;padding:6px 14px;min-height:44px;font-weight:600}
+.tb:disabled{opacity:.45;cursor:default}
+</style>
+<header class="top">
+  <h1>Voyage au centre de la Terre</h1>
+  <div class="tools">
+    <button class="tb" id="undo" disabled>Annuler le dernier déplacement</button>
+    <button class="tb" id="fs">Plein écran</button>
+    <button class="tb" id="setupBtn">Équipes / nouvelle partie</button>
+  </div>
+</header>
+
+<style>
+.trackwrap{padding:14px max(2vw,14px) 6px}
+.track{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:4px}
+.cell{border-radius:8px;border:2px solid #1c140e;min-height:118px;padding:4px;display:flex;flex-direction:column;gap:3px;position:relative}
+.cell .no{font:700 clamp(15px,1.4vw,22px) "Barlow Condensed",sans-serif;line-height:1}
+.cell .lb{font-size:clamp(10px,.8vw,13px);line-height:1.1;font-weight:600}
+.cell .pw{display:flex;flex-wrap:wrap;gap:3px;margin-top:auto}
+.pawn{width:clamp(18px,1.6vw,26px);height:clamp(18px,1.6vw,26px);border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px #1c140e;color:#fff;font:700 clamp(10px,.9vw,14px)/1 "Source Sans 3",sans-serif;display:flex;align-items:center;justify-content:center;transition:transform .4s}
+.depths{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:4px;font-size:clamp(10px,.8vw,13px);color:var(--mut);font-weight:600;margin-top:4px;line-height:1.1}
+@media(max-width:900px){.track,.depths{grid-template-columns:repeat(6,minmax(0,1fr))}.depths{display:none}.cell{min-height:84px}}
+</style>
+<section class="trackwrap" aria-label="Plateau">
+  <div class="track" id="track"></div>
+  <div class="depths" id="depths"></div>
+</section>
+
+<style>
+.stage{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:18px;padding:10px max(2vw,14px) 24px}
+.qcard{background:var(--card);border-radius:18px;border:2px solid var(--line);overflow:hidden;display:flex;flex-direction:column;min-height:420px}
+.qhd{color:#fff;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font:700 clamp(20px,1.7vw,28px) "Barlow Condensed",sans-serif}
+.decks{display:flex;flex-wrap:wrap;gap:6px}
+.dk{border:2px solid rgba(255,255,255,.7);border-radius:999px;padding:2px 12px;min-height:36px;font:600 15px "Source Sans 3",sans-serif;color:#fff;background:rgba(0,0,0,.12)}
+.dk[aria-pressed=true]{background:#fff;color:#1c140e}
+.qbd{padding:clamp(16px,2vw,30px);display:flex;flex-direction:column;gap:16px;flex:1}
+.qq{font-size:clamp(26px,2.6vw,42px);font-weight:700;line-height:1.2;text-wrap:balance}
+.chs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chs.one{grid-template-columns:minmax(0,1fr)}
+.cho{border:2px solid var(--line);border-radius:14px;padding:12px 16px;font-size:clamp(20px,1.8vw,30px);line-height:1.2;display:flex;gap:12px;align-items:baseline}
+.cho b{font-family:"Barlow Condensed",sans-serif;font-size:1.15em}
+.cho.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--card))}
+.cho.dim{opacity:.4}
+.exp{font-size:clamp(18px,1.5vw,24px);border-left:6px solid var(--ok);padding:6px 14px;background:color-mix(in srgb,var(--ok) 8%,var(--card));border-radius:0 10px 10px 0}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto}
+.go{background:#c2410c;color:#fff;border:0;border-radius:12px;padding:12px 24px;min-height:54px;font-weight:700;font-size:20px}
+.go.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.empty{font-size:clamp(22px,2vw,32px);color:var(--mut)}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.chs{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.side{background:var(--card);border-radius:18px;border:2px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px}
+.side h2{font-size:28px}
+.hint{font-size:15px;color:var(--mut);margin:0}
+.tm{display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;min-height:56px;background:var(--bg);text-align:left;width:100%}
+.tm[aria-pressed=true]{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--card))}
+.tm .nm{flex:1;font-weight:700;font-size:20px}
+.tm .ps{font-size:14px;color:var(--mut);white-space:nowrap}
+.tm .ck{width:30px;height:30px;border-radius:8px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--ok)}
+.tm[aria-pressed=true] .ck{border-color:var(--ok)}
+.win{background:#fde68a;color:#1c140e;border-radius:12px;padding:10px 14px;font-weight:700;font-size:20px}
+</style>
+<main class="stage">
+  <section class="qcard" aria-live="polite">
+    <div class="qhd" id="qhd" style="background:#5b3a24"><span id="qdeck">Paquet</span><div class="decks" id="decks"></div></div>
+    <div class="qbd" id="qbd"></div>
+  </section>
+  <aside class="side" aria-label="Équipes">
+    <h2>Les équipes</h2>
+    <p class="hint">Après la réponse, touche les équipes qui ont juste, puis fais-les avancer.</p>
+    <div id="win"></div>
+    <div id="teams" style="display:flex;flex-direction:column;gap:8px"></div>
+    <button class="go" id="adv" style="margin-top:6px">Faire avancer les équipes cochées</button>
+  </aside>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(20,12,8,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.ov[hidden]{display:none}
+.box{background:var(--card);color:var(--ink);border-radius:18px;padding:clamp(18px,3vw,30px);width:min(720px,100%);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.box h2{font-size:34px}
+.stp{display:flex;align-items:center;gap:12px}
+.stp button{width:48px;height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:26px;font-weight:700}
+.stp output{font:700 34px "Barlow Condensed",sans-serif;min-width:2ch;text-align:center}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.names label{display:flex;align-items:center;gap:8px}
+.names input{flex:1;font-size:16px;padding:10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+@media(max-width:600px){.names{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="ov" id="ov" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="ovt">
+    <h2 id="ovt">Nouvelle partie</h2>
+    <p class="hint">Chaque équipe répond sur une ardoise. Une bonne réponse fait avancer d'une case. La première équipe au centre de la Terre gagne.</p>
+    <div class="stp"><span style="font-weight:700">Nombre d'équipes</span><button id="minus" aria-label="Moins d'équipes">−</button><output id="nb">6</output><button id="plus" aria-label="Plus d'équipes">+</button></div>
+    <div class="names" id="names"></div>
+    <div class="acts"><button class="go" id="start">Commencer la partie</button><button class="go alt" id="cancel">Fermer</button></div>
+  </div>
+</div>
+
+<script>
+{
+const DATA={"C": [{"q": "Quelle roche constitue majoritairement la croûte continentale ?", "c": ["Le granite", "Le basalte", "La péridotite", "Le gabbro"], "e": "Granitoïdes : quartz, feldspaths, micas."}, {"q": "De quoi est formée la croûte océanique ?", "c": ["Basalte en surface, gabbro en profondeur", "Granite en surface, basalte en profondeur", "Uniquement de péridotite", "Gabbro en surface, basalte en profondeur"], "e": "Même composition chimique, structures différentes."}, {"q": "Quelle est l'épaisseur moyenne de la croûte continentale ?", "c": ["≈ 30 km (jusqu'à 70 km sous les montagnes)", "≈ 7 km", "≈ 300 km", "≈ 2 900 km"], "e": "Plus épaisse sous les chaînes de montagnes."}, {"q": "Quelle est l'épaisseur moyenne de la croûte océanique ?", "c": ["≈ 7 km", "≈ 30 km", "≈ 100 km", "≈ 1 km"], "e": "La croûte océanique est fine."}, {"q": "Comment se classent les densités : croûte continentale, croûte océanique, manteau ?", "c": ["2,7 < 2,9 < 3,3", "2,9 < 2,7 < 3,3", "3,3 < 2,9 < 2,7", "2,7 = 2,9 < 3,3"], "e": "CC ≈ 2,7 ; CO ≈ 2,9 ; manteau ≈ 3,3."}, {"q": "Basalte et gabbro ont la même composition mais pas la même structure. Pourquoi ?", "c": ["Le basalte a refroidi vite, le gabbro lentement", "Le basalte a refroidi lentement, le gabbro vite", "Ils viennent de magmas différents", "Le gabbro contient du quartz"], "e": "Rapide : microlitique. Lent : grenue."}, {"q": "Quels minéraux principaux trouve-t-on dans le granite ?", "c": ["Quartz, feldspaths, micas", "Olivine et pyroxènes", "Calcite et argiles", "Verre et microlites"], "e": "Le granite a une structure grenue."}], "M": [{"q": "Qui a découvert la limite croûte / manteau, et quand ?", "c": ["Mohorovičić, en 1909", "Gutenberg, en 1914", "Lehmann, en 1936", "Wegener, en 1912"], "e": "C'est le Moho."}, {"q": "Comment le Moho se traduit-il sur les ondes sismiques ?", "c": ["Les ondes P accélèrent (≈ 6 → 8 km/s)", "Les ondes S disparaissent", "Les ondes P ralentissent fortement", "Les ondes P disparaissent"], "e": "Le manteau (péridotite) est plus dense."}, {"q": "De quelle roche le manteau est-il constitué ?", "c": ["La péridotite", "Le granite", "Le basalte", "Le calcaire"], "e": "Péridotite = olivine + pyroxènes."}, {"q": "Quels sont les minéraux principaux de la péridotite ?", "c": ["Olivine et pyroxènes", "Quartz et micas", "Feldspaths et quartz", "Calcite et argiles"], "e": "Roche du manteau."}, {"q": "Le Moho est-il à la même profondeur partout ?", "c": ["Non : ≈ 10 km sous les océans, ≈ 30 km sous les continents", "Oui, toujours à 30 km", "Oui, toujours à 100 km", "Non : plus profond sous les océans"], "e": "Il suit l'épaisseur de la croûte."}, {"q": "Quelles ondes traversent à la fois les solides et les liquides ?", "c": ["Les ondes P", "Les ondes S", "Aucune", "Seulement les ondes de surface"], "e": "Les ondes S ne traversent que les solides."}], "L": [{"q": "Qu'est-ce que la lithosphère ?", "c": ["La croûte + la partie rigide du manteau supérieur", "Uniquement la croûte", "Le manteau ductile", "La croûte océanique seulement"], "e": "Ensemble rigide."}, {"q": "Vers 100 km, les ondes ralentissent (LVZ). Pourquoi ?", "c": ["Manteau plus chaud et ductile, mais solide", "Un océan de magma liquide", "La présence du noyau", "La présence de granite"], "e": "Les ondes S la traversent : pas liquide."}, {"q": "Quelle isotherme marque la limite lithosphère / asthénosphère ?", "c": ["≈ 1 300 °C", "≈ 100 °C", "≈ 5 000 °C", "≈ 0 °C"], "e": "Base de la lithosphère ≈ 1 300 °C."}, {"q": "Le manteau terrestre est-il liquide ?", "c": ["Non, il est solide : les ondes S le traversent", "Oui, entièrement", "Oui, sous 100 km", "Seulement sous les océans"], "e": "Seul le noyau externe est liquide."}, {"q": "Quelle est l'épaisseur moyenne de la lithosphère ?", "c": ["≈ 100 km", "≈ 7 km", "≈ 2 900 km", "≈ 1 km"], "e": "Plus fine sous les dorsales."}, {"q": "Par rapport à la lithosphère, l'asthénosphère est…", "c": ["moins rigide (ductile), mais solide", "plus rigide", "liquide", "faite de granite"], "e": "Elle se déforme lentement."}], "T": [{"q": "Quel est le gradient géothermique moyen près de la surface ?", "c": ["≈ 30 °C par km", "≈ 3 °C par km", "≈ 300 °C par km", "≈ 0,3 °C par km"], "e": "Dans la lithosphère continentale."}, {"q": "Quelle est la principale origine de la chaleur interne ?", "c": ["La radioactivité des roches (U, Th, K)", "Le rayonnement du Soleil", "Les frottements entre plaques", "Les volcans"], "e": "Plus la chaleur initiale de la Terre."}, {"q": "La conduction est un transfert de chaleur…", "c": ["sans déplacement de matière", "avec déplacement de matière", "uniquement dans les liquides", "par la lumière"], "e": "La convection, elle, déplace la matière."}, {"q": "Dans le manteau, la chaleur est surtout évacuée par…", "c": ["convection (roche solide qui se déplace lentement)", "conduction seulement", "rayonnement", "courants de magma liquide"], "e": "Gradient faible (≈ 0,3 °C/km)."}, {"q": "En tomographie, des ondes plus lentes que prévu signalent une zone…", "c": ["plus chaude que la moyenne", "plus froide que la moyenne", "liquide", "plus dense"], "e": "Anomalie négative = chaud."}, {"q": "Où le flux géothermique est-il le plus fort ?", "c": ["Au niveau des dorsales océaniques", "Au centre des vieux continents", "Dans les bassins sédimentaires", "Il est le même partout"], "e": "Du manteau chaud y remonte."}], "N": [{"q": "À 2 900 km, les ondes S disparaissent. Qu'en déduit-on ?", "c": ["Le noyau externe est liquide", "Le noyau externe est très froid", "Le noyau est vide", "Le noyau est en granite"], "e": "Discontinuité de Gutenberg (1914)."}, {"q": "Que deviennent les ondes P en entrant dans le noyau externe ?", "c": ["Elles ralentissent et sont déviées", "Elles accélèrent", "Elles disparaissent", "Elles deviennent des ondes S"], "e": "D'où la zone d'ombre."}, {"q": "Où se situe la zone d'ombre sismique ?", "c": ["Entre ≈ 105° et ≈ 142° de l'épicentre", "Entre 0° et 30°", "Au-delà de 170°", "Juste au-dessus du foyer"], "e": "Pas d'onde P directe reçue."}, {"q": "Qu'a découvert Inge Lehmann en 1936 ?", "c": ["La graine solide", "Le Moho", "La LVZ", "La dérive des continents"], "e": "À ≈ 5 150 km, les ondes P accélèrent."}, {"q": "De quoi le noyau est-il essentiellement composé ?", "c": ["Fer et nickel", "Péridotite", "Silicium et oxygène", "Granite"], "e": "Densité élevée, météorites de fer."}, {"q": "Que représente le modèle PREM ?", "c": ["Vitesses des ondes et densité selon la profondeur", "Un type de sismomètre", "La température du noyau", "Une onde de surface"], "e": "Preliminary Reference Earth Model."}, {"q": "Quel est le rayon de la Terre ?", "c": ["≈ 6 371 km", "≈ 2 900 km", "≈ 12 742 km", "≈ 637 km"], "e": "Le centre est à 6 371 km."}], "K": [{"q": "Forage : surface à 15 °C, gradient géothermique de 30 °C/km. Quelle température attend-on à 4 km de profondeur ?", "r": "135 °C (15 + 30 × 4)"}, {"q": "Dans un forage, on mesure 75 °C à 2 km et 165 °C à 5 km. Calcule le gradient géothermique.", "r": "30 °C/km ((165 − 75) / (5 − 2))"}, {"q": "Une onde P va à 6 km/s dans la croûte. Elle arrive à la station 25 s après le séisme. Distance station – foyer ?", "r": "150 km (6 × 25)"}, {"q": "Une station est à 210 km du foyer. Les ondes S vont à 3,5 km/s. Quel est leur temps de trajet ?", "r": "60 s (210 / 3,5)"}, {"q": "Une onde P (6 km/s) se réfléchit sur le Moho et revient en 10 s (aller-retour). Profondeur du Moho ?", "r": "30 km (6 × 10 / 2)"}, {"q": "Même mesure sous une chaîne de montagnes : l'aller-retour dure 20 s. Profondeur du Moho ? Que conclure ?", "r": "60 km : la croûte est plus épaisse sous les montagnes."}], "V": [{"q": "Les ondes S traversent le noyau externe.", "c": ["Faux", "Vrai"], "e": "", "vf": 1}, {"q": "Les ondes P sont plus rapides que les ondes S.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "Le manteau est solide.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "L'asthénosphère est liquide.", "c": ["Faux", "Vrai"], "e": "", "vf": 1}, {"q": "La croûte océanique est plus dense que la croûte continentale.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "Le granite a une structure microlitique.", "c": ["Faux", "Vrai"], "e": "", "vf": 1}, {"q": "Le basalte contient du verre.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "La graine est solide.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "La lithosphère comprend la croûte et une partie du manteau.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "Le Moho est plus profond sous les océans que sous les continents.", "c": ["Faux", "Vrai"], "e": "", "vf": 1}, {"q": "La convection transporte la chaleur sans déplacer de matière.", "c": ["Faux", "Vrai"], "e": "", "vf": 1}, {"q": "Le gradient géothermique est plus fort dans la lithosphère que dans le manteau.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "En tomographie, des ondes plus lentes signalent une zone plus froide.", "c": ["Faux", "Vrai"], "e": "", "vf": 1}, {"q": "La chaleur interne vient surtout de la radioactivité des roches.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "Le noyau est surtout composé de fer.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "La discontinuité de Gutenberg est à environ 2 900 km.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "La péridotite contient du quartz.", "c": ["Faux", "Vrai"], "e": "", "vf": 1}, {"q": "La croûte continentale est plus jeune que la croûte océanique.", "c": ["Faux", "Vrai"], "e": "", "vf": 1}, {"q": "La zone d'ombre sismique est due au noyau externe.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "Le Moho a été découvert grâce aux ondes sismiques.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}, {"q": "La lithosphère se termine vers l'isotherme 1 300 °C.", "c": ["Vrai", "Faux"], "e": "", "vf": 1}]};
+const DK={C:["Croûte","#5b3a24"],M:["Moho et manteau","#c2410c"],L:["Lithosphère","#7c5e10"],T:["Chaleur interne","#9f1239"],N:["Noyau","#b45309"],K:["Calcul","#1e40af"],V:["Vrai ou faux","#1c140e"]};
+const SEQ="CCVMMKLLVTTKNNVN";
+const DEP={0:"Surface · 0 km",4:"≈ 30 km · Moho",7:"≈ 100 km",10:"Manteau profond",13:"2 900 km · Gutenberg",16:"5 150 km · Lehmann",17:"6 371 km"};
+const COL=["#dc2626","#2563eb","#16a34a","#9333ea","#ea580c","#0891b2","#db2777","#4d7c0f","#475569","#a16207"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let S=null;
+try{S=JSON.parse(localStorage.getItem("svt-globe-classe"))}catch(e){}
+const save=()=>{try{localStorage.setItem("svt-globe-classe",JSON.stringify(S))}catch(e){}};
+const deckOf=p=>p<=0?"C":p>=17?null:SEQ[p-1];
+function newGame(names){S={teams:names.map((n,i)=>({n,c:COL[i],p:0})),hist:[],deck:"auto",card:null,rev:false,sel:[],piles:{}};save();render()}
+function autoDeck(){const cnt={};let back=null;S.teams.forEach(t=>{if(t.p>=17)return;const d=deckOf(t.p+1);cnt[d]=(cnt[d]||0)+1;if(!back||t.p<back.p)back=t});
+if(!back)return"V";let best=null;for(const d in cnt)if(!best||cnt[d]>cnt[best]||(cnt[d]===cnt[best]&&d===deckOf(back.p+1)))best=d;return best}
+function draw(){const d=S.deck==="auto"?autoDeck():S.deck;let pile=S.piles[d];if(!pile||!pile.length)pile=S.piles[d]=shuf(DATA[d].map((_,i)=>i));
+const i=pile.shift(),c=DATA[d][i];S.card={d,i,o:c.vf?(c.c[0]==="Vrai"?[0,1]:[1,0]):c.c?shuf([0,1,2,3]):null};S.rev=false;S.sel=[];save();render()}
+function drawTrack(){let h="",dh="";for(let p=0;p<18;p++){const d=p===0?null:p===17?null:SEQ[p-1];const bg=p===0?"#ffffff":p===17?"#fde68a":DK[d][1];const fg=(p===0||p===17)?"#1c140e":"#fff";
+const lb=p===0?"Départ":p===17?"Centre":DK[d][0];const pw=S?S.teams.map((t,i)=>t.p===p?`<span class="pawn" style="background:${t.c}" title="${esc(t.n)}">${i+1}</span>`:"").join(""):"";
+h+=`<div class="cell" style="background:${bg};color:${fg}"><span class="no">${p===0?"0":p===17?"★":p}</span><span class="lb">${lb}</span><div class="pw">${pw}</div></div>`;dh+=`<span>${DEP[p]||""}</span>`}
+$("track").innerHTML=h;$("depths").innerHTML=dh}
+function drawCard(){const dsel=S.deck;$("decks").innerHTML=[["auto","Auto"],...Object.keys(DK).map(k=>[k,DK[k][0]])].map(([k,n])=>`<button class="dk" data-dk="${k}" aria-pressed="${dsel===k}">${n}</button>`).join("");
+const C=S.card;if(!C){$("qhd").style.background="#5b3a24";$("qdeck").textContent=dsel==="auto"?"Paquet choisi selon la position des équipes":"Paquet : "+DK[dsel][0];
+$("qbd").innerHTML=`<p class="empty">Tire une carte, lis-la à voix haute : chaque équipe écrit sa réponse sur son ardoise.</p><div class="acts"><button class="go" data-a="draw">Tirer une carte</button></div>`;return}
+const c=DATA[C.d][C.i];$("qhd").style.background=DK[C.d][1];$("qdeck").textContent=DK[C.d][0]+" · "+C.d+(C.i+1);
+let body=`<div class="qq">${esc(c.q)}</div>`;
+if(c.c){const L="ABCD";body+=`<div class="chs ${c.vf?"":""}">${C.o.map((j,k)=>`<div class="cho ${S.rev?(j===0?"good":"dim"):""}"><b>${c.vf?"":L[k]+"."}</b><span>${esc(c.c[j])}</span></div>`).join("")}</div>`}
+if(S.rev){const r=c.r||c.c[0];body+=`<div class="exp"><b>Réponse : ${esc(r)}</b>${c.e?" — "+esc(c.e):""}</div>`}
+else if(C.d==="K")body+=`<p class="empty" style="font-size:20px">Brouillon et calculatrice autorisés. Résultat avec l'unité.</p>`;
+body+=`<div class="acts">${S.rev?"":`<button class="go" data-a="rev">Afficher la réponse</button>`}<button class="go ${S.rev?"":"alt"}" data-a="draw">Carte suivante</button></div>`;
+$("qbd").innerHTML=body}
+function drawTeams(){$("teams").innerHTML=S.teams.map((t,i)=>`<button class="tm" data-t="${i}" aria-pressed="${S.sel.includes(i)}"><span class="pawn" style="background:${t.c}">${i+1}</span><span class="nm">${esc(t.n)}</span><span class="ps">${t.p>=17?"Arrivée":t.p===0?"Départ":"Case "+t.p}</span><span class="ck">${S.sel.includes(i)?"✓":""}</span></button>`).join("");
+const w=S.teams.filter(t=>t.p>=17);$("win").innerHTML=w.length?`<div class="win">Au centre de la Terre : ${w.map(t=>esc(t.n)).join(", ")} !</div>`:"";
+$("adv").disabled=!S.sel.length;$("undo").disabled=!S.hist.length}
+function render(){drawTrack();if(!S)return;drawCard();drawTeams()}
+$("qbd").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;if(b.dataset.a==="draw")draw();else{S.rev=true;save();drawCard()}});
+$("decks").addEventListener("click",e=>{const b=e.target.closest("[data-dk]");if(!b)return;S.deck=b.dataset.dk;save();drawCard()});
+$("teams").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!b)return;const i=+b.dataset.t;S.sel=S.sel.includes(i)?S.sel.filter(x=>x!==i):[...S.sel,i];save();drawTeams()});
+$("adv").onclick=()=>{if(!S.sel.length)return;S.hist.push(S.teams.map(t=>t.p));if(S.hist.length>40)S.hist.shift();S.sel.forEach(i=>{S.teams[i].p=Math.min(17,S.teams[i].p+1)});S.sel=[];save();render()};
+$("undo").onclick=()=>{const h=S.hist.pop();if(!h)return;S.teams.forEach((t,i)=>t.p=h[i]);save();render()};
+$("fs").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+/* réglages */
+let nb=S?S.teams.length:6;
+function drawNames(){$("nb").textContent=nb;const old=[...$("names").querySelectorAll("input")].map(x=>x.value);
+$("names").innerHTML=Array.from({length:nb},(_,i)=>`<label><span class="pawn" style="background:${COL[i]}">${i+1}</span><input id="tn${i}" value="${esc(old[i]||(S&&S.teams[i]?S.teams[i].n:"Équipe "+(i+1)))}" aria-label="Nom de l'équipe ${i+1}"></label>`).join("")}
+const openSet=()=>{nb=S?S.teams.length:6;$("names").innerHTML="";drawNames();$("ov").hidden=false;$("start").focus()};
+$("setupBtn").onclick=openSet;$("cancel").onclick=()=>{if(S)$("ov").hidden=true};
+$("minus").onclick=()=>{if(nb>2){nb--;drawNames()}};$("plus").onclick=()=>{if(nb<10){nb++;drawNames()}};
+$("start").onclick=()=>{newGame(Array.from({length:nb},(_,i)=>$("tn"+i).value.trim()||"Équipe "+(i+1)));$("ov").hidden=true};
+render();if(!S)openSet();
+}
+</script>
+</body>
+</html>
